@@ -41,6 +41,6 @@ public static class FilesystemSafety
 
     public static string NormalizeRelativePath(string relativePath)
     {
-        return relativePath.Replace('\', '/').TrimStart('/');
+        return relativePath.Replace('\\', '/').TrimStart('/');
     }
 }

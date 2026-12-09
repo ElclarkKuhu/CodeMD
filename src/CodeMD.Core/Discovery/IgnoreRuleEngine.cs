@@ -92,7 +92,7 @@ public sealed class IgnoreRuleEngine
         var normalizedBase = FilesystemSafety.NormalizeRelativePath(baseRelativeDir);
         foreach (var rawLine in lines)
         {
-            var line = rawLine.TrimEnd('');
+            var line = rawLine.TrimEnd('\r');
             if (string.IsNullOrWhiteSpace(line))
                 continue;
 
@@ -111,7 +111,7 @@ public sealed class IgnoreRuleEngine
                 isNegated = true;
                 line = line[1..];
             }
-            else if (line.StartsWith("\#") || line.StartsWith("\!"))
+            else if (line.StartsWith("\\#") || line.StartsWith("\\!"))
             {
                 line = line[1..];
             }
@@ -198,7 +198,7 @@ public sealed class IgnoreRuleEngine
 
         foreach (var raw in globs)
         {
-            var pattern = raw.Replace('\', '/').Trim();
+            var pattern = raw.Replace('\\', '/').Trim();
             if (pattern.Length == 0)
                 continue;
 
@@ -290,7 +290,7 @@ public sealed class IgnoreRuleEngine
                 }
                 else
                 {
-                    sb.Append("\[");
+                    sb.Append("\\[");
                 }
             }
             else
@@ -313,10 +313,10 @@ public sealed class IgnoreRuleEngine
         int end = line.Length - 1;
         while (end >= 0 && line[end] == ' ')
         {
-            if (end > 0 && line[end - 1] == '\')
+            if (end > 0 && line[end - 1] == '\\')
                 break;
             end--;
         }
-        return line[..(end + 1)].Replace("\ ", " ");
+        return line[..(end + 1)].Replace("\\ ", " ");
     }
 }

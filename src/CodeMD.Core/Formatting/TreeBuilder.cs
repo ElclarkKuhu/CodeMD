@@ -17,7 +17,7 @@ public static class TreeBuilder
 
         foreach (var raw in relativePaths)
         {
-            var parts = raw.Replace('\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var parts = raw.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
             var current = root;
             for (int i = 0; i < parts.Length; i++)
             {

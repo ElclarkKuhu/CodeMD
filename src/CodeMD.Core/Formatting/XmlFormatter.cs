@@ -16,20 +16,17 @@ public static class XmlFormatter
     {
         if (options.TreeOnly)
         {
-            return $"<directory_tree>
-{EscapeCData(asciiTree)}
-</directory_tree>
-";
+            return $"<directory_tree>\n{EscapeCData(asciiTree)}\n</directory_tree>\n";
         }
 
         var sb = new StringBuilder(capacity: 32 * 1024);
-        sb.Append("<project name="")
+        sb.Append("<project name=\"")
           .Append(EscapeAttr(rootName))
-          .Append("" files="")
+          .Append("\" files=\"")
           .Append(files.Count(f => f.Read.Success))
-          .Append("" tokens="")
+          .Append("\" tokens=\"")
           .Append(totalTokens)
-          .AppendLine("">");
+          .AppendLine("\">");
 
         if (options.IncludeDirectoryTree)
         {
@@ -42,11 +39,11 @@ public static class XmlFormatter
         {
             if (!read.Success)
             {
-                sb.Append("  <file path="")
+                sb.Append("  <file path=\"")
                   .Append(EscapeAttr(entry.RelativePath))
-                  .Append("" skipped="true" reason="")
+                  .Append("\" skipped=\"true\" reason=\"")
                   .Append(EscapeAttr(read.SkipReason ?? "Skipped"))
-                  .AppendLine("" />");
+                  .AppendLine("\" />");
                 continue;
             }
 
@@ -54,14 +51,13 @@ public static class XmlFormatter
                 ? MarkdownFormatter.AddLineNumbers(read.Content)
                 : read.Content;
 
-            sb.Append("  <file path="")
+            sb.Append("  <file path=\"")
               .Append(EscapeAttr(entry.RelativePath))
-              .Append("" tokens="")
+              .Append("\" tokens=\"")
               .Append(tokens)
-              .AppendLine(""><![CDATA[");
+              .AppendLine("\"><![CDATA[");
             sb.Append(EscapeCData(body));
-            if (!body.EndsWith('
-'))
+            if (!body.EndsWith('\n'))
                 sb.AppendLine();
             sb.AppendLine("  ]]></file>");
         }

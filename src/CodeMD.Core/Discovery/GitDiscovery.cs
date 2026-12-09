@@ -209,6 +209,6 @@ public static class GitDiscovery
 
     private static string QuoteArg(string value)
     {
-        return """ + value.Replace(""", "\"") + """;
+        return "\"" + value.Replace("\"", "\\\"") + "\"";
     }
 }

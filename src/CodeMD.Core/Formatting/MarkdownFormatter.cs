@@ -15,8 +15,7 @@ public static class MarkdownFormatter
     {
         if (options.TreeOnly)
         {
-            return asciiTree + "
-";
+            return asciiTree + "\n";
         }
 
         var sb = new StringBuilder(capacity: 32 * 1024);
@@ -80,8 +79,7 @@ public static class MarkdownFormatter
 
             sb.Append(fence).AppendLine(lang);
             sb.Append(body);
-            if (!body.EndsWith('
-'))
+            if (!body.EndsWith('\n'))
                 sb.AppendLine();
             sb.AppendLine(fence);
             sb.AppendLine();
@@ -112,14 +110,12 @@ public static class MarkdownFormatter
 
     public static string AddLineNumbers(string content)
     {
-        var lines = content.Split('
-');
+        var lines = content.Split('\n');
         int width = lines.Length.ToString().Length;
         var sb = new StringBuilder(content.Length + lines.Length * (width + 4));
         for (int i = 0; i < lines.Length; i++)
         {
-            if (i > 0) sb.Append('
-');
+            if (i > 0) sb.Append('\n');
             sb.Append((i + 1).ToString().PadLeft(width)).Append(" | ").Append(lines[i]);
         }
         return sb.ToString();

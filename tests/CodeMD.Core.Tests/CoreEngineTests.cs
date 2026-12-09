@@ -37,18 +37,14 @@ public sealed class CoreEngineTests
         try
         {
             var utf16 = Encoding.Unicode.GetPreamble()
-                .Concat(Encoding.Unicode.GetBytes("line1
-line2
-"))
+                .Concat(Encoding.Unicode.GetBytes("line1\r\nline2\r\n"))
                 .ToArray();
             File.WriteAllBytes(temp, utf16);
 
             Assert.False(ContentReader.IsLikelyBinary(temp));
             var result = ContentReader.ReadNormalized(temp, 1024 * 1024, 10_000, normalizeLineEndings: true);
             Assert.True(result.Success);
-            Assert.Equal("line1
-line2
-", result.Content);
+            Assert.Equal("line1\nline2\n", result.Content);
         }
         finally
         {
@@ -60,18 +56,15 @@ line2
     public void MarkdownFormatter_ComputesDynamicBacktickFence()
     {
         Assert.Equal("```", MarkdownFormatter.ComputeDynamicFence("plain code"));
-        Assert.Equal("````", MarkdownFormatter.ComputeDynamicFence("```csharp
-var x = 1;
-```"));
-        Assert.Equal("`````", MarkdownFormatter.ComputeDynamicFence("````md
-```"));
+        Assert.Equal("````", MarkdownFormatter.ComputeDynamicFence("```csharp\nvar x = 1;\n```"));
+        Assert.Equal("`````", MarkdownFormatter.ComputeDynamicFence("````md\n```"));
     }
 
     [Fact]
     public void XmlFormatter_EscapesCDataTerminators()
     {
-        var escaped = XmlFormatter.EscapeCData("var x = "]]>";");
-        Assert.Equal("var x = "]]]]><![CDATA[>";", escaped);
+        var escaped = XmlFormatter.EscapeCData("var x = \"" + "]]>" + "\";");
+        Assert.Equal("var x = \"" + "]]]]><![CDATA[>" + "\";", escaped);
     }
 
     [Fact]
@@ -84,7 +77,7 @@ var x = 1;
             File.WriteAllText(envFile, "PORT=8080");
 
             var keyFile = Path.Combine(tempDir.FullName, "config.cs");
-            File.WriteAllText(keyFile, "const string Key = "sk-1234567890abcdefghij";");
+            File.WriteAllText(keyFile, "const string Key = \"sk-1234567890abcdefghij\";");
 
             var exampleFile = Path.Combine(tempDir.FullName, ".env.example");
             File.WriteAllText(exampleFile, "API_KEY=your_key_here");
