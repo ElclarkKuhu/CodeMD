@@ -1,0 +1,92 @@
+name: Build & Test (Windows)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build x64 (.NET 10 + WinUI 3 + C++20)
+    runs-on: windows-latest
+
+    env:
+      CONFIGURATION: Release
+      DIST_DIR: dist/Release
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Run CodeMD.Core unit tests
+        run: |
+          dotnet test tests/CodeMD.Core.Tests/CodeMD.Core.Tests.csproj `
+            -c ${{ env.CONFIGURATION }} `
+            --logger "trx;LogFileName=test-results.trx"
+
+      - name: Publish Native AOT CLI (codemd.exe)
+        run: |
+          New-Item -ItemType Directory -Force -Path "${{ env.DIST_DIR }}" | Out-Null
+          dotnet publish src/CodeMD.Cli/CodeMD.Cli.csproj `
+            -c ${{ env.CONFIGURATION }} `
+            -r win-x64 `
+            -o "${{ env.DIST_DIR }}"
+
+      - name: Publish WinUI 3 Quick Picker (CodeMD.App.exe)
+        run: |
+          dotnet publish src/CodeMD.App/CodeMD.App.csproj `
+            -c ${{ env.CONFIGURATION }} `
+            -r win-x64 `
+            -p:Platform=x64 `
+            -o "${{ env.DIST_DIR }}"
+
+      - name: Build C++20 Explorer Shell Extension (CodeMD.Shell.dll)
+        run: |
+          msbuild src/CodeMD.Shell/CodeMD.Shell.vcxproj `
+            /p:Configuration=${{ env.CONFIGURATION }} `
+            /p:Platform=x64 `
+            /m
+          Copy-Item "src/CodeMD.Shell/x64/${{ env.CONFIGURATION }}/CodeMD.Shell.dll" "${{ env.DIST_DIR }}" -Force
+          Copy-Item "packaging/SparsePackage/Assets" "${{ env.DIST_DIR }}/Assets" -Recurse -Force
+
+      - name: Pack MSIX Sparse Package (unsigned CI artifact)
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw "makeappx.exe not found in Windows SDK." }
+          & $makeappx.FullName pack /d packaging/SparsePackage /p "${{ env.DIST_DIR }}/CodeMD.Sparse.msix" /nv /o
+
+      - name: Create portable ZIP artifact
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "${{ env.DIST_DIR }}/*" -DestinationPath "dist/CodeMD-v2-win-x64.zip" -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodeMD-v2-win-x64
+          path: dist/CodeMD-v2-win-x64.zip
+          retention-days: 14
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/CodeMD.Core.Tests/TestResults/*.trx
+          if-no-files-found: ignore

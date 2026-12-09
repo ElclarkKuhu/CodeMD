@@ -1,0 +1,102 @@
+name: Release (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2.0.0)'
+        required: true
+        default: 'v2.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build, Sign & Publish Release
+    runs-on: windows-latest
+
+    env:
+      CONFIGURATION: Release
+      DIST_DIR: dist/Release
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Run unit tests
+        run: dotnet test tests/CodeMD.Core.Tests/CodeMD.Core.Tests.csproj -c ${{ env.CONFIGURATION }}
+
+      - name: Build all binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "${{ env.DIST_DIR }}" | Out-Null
+          dotnet publish src/CodeMD.Cli/CodeMD.Cli.csproj -c ${{ env.CONFIGURATION }} -r win-x64 -o "${{ env.DIST_DIR }}"
+          dotnet publish src/CodeMD.App/CodeMD.App.csproj -c ${{ env.CONFIGURATION }} -r win-x64 -p:Platform=x64 -o "${{ env.DIST_DIR }}"
+          msbuild src/CodeMD.Shell/CodeMD.Shell.vcxproj /p:Configuration=${{ env.CONFIGURATION }} /p:Platform=x64 /m
+          Copy-Item "src/CodeMD.Shell/x64/${{ env.CONFIGURATION }}/CodeMD.Shell.dll" "${{ env.DIST_DIR }}" -Force
+          Copy-Item "packaging/SparsePackage/Assets" "${{ env.DIST_DIR }}/Assets" -Recurse -Force
+
+      - name: Pack MSIX Sparse Package
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw "makeappx.exe not found in Windows SDK." }
+          & $makeappx.FullName pack /d packaging/SparsePackage /p "${{ env.DIST_DIR }}/CodeMD.Sparse.msix" /nv /o
+
+      - name: Optional Authenticode signing
+        if: ${{ secrets.WINDOWS_SIGN_CERT_BASE64 != '' }}
+        shell: pwsh
+        env:
+          CERT_B64: ${{ secrets.WINDOWS_SIGN_CERT_BASE64 }}
+          CERT_PWD: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found in Windows SDK." }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CERT_B64))
+          try {
+            $targets = @(
+              "${{ env.DIST_DIR }}/codemd.exe",
+              "${{ env.DIST_DIR }}/CodeMD.App.exe",
+              "${{ env.DIST_DIR }}/CodeMD.Shell.dll",
+              "${{ env.DIST_DIR }}/CodeMD.Sparse.msix"
+            )
+            foreach ($file in $targets) {
+              & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:CERT_PWD /tr http://timestamp.digicert.com /td SHA256 $file
+            }
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Package release archive & SHA256 checksums
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "${{ env.DIST_DIR }}/*" -DestinationPath "dist/CodeMD-v2-win-x64.zip" -Force
+          Copy-Item "${{ env.DIST_DIR }}/CodeMD.Sparse.msix" "dist/CodeMD.Sparse.msix" -Force
+          $hashes = Get-FileHash "dist/CodeMD-v2-win-x64.zip", "dist/CodeMD.Sparse.msix" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
+          $hashes | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding UTF8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/CodeMD-v2-win-x64.zip
+            dist/CodeMD.Sparse.msix
+            dist/SHA256SUMS.txt
