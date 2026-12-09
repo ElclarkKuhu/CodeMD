@@ -87,14 +87,10 @@ public static class ContentReader
 
             if (normalizeLineEndings)
             {
-                decoded = decoded.Replace("
-", "
-").Replace('', '
-');
+                decoded = decoded.Replace("\r\n", "\n").Replace('\r', '\n');
             }
 
-            var lines = decoded.Split('
-');
+            var lines = decoded.Split('\n');
             if (lines.Length > maxFileLines)
             {
                 return new ReadFileResult(
