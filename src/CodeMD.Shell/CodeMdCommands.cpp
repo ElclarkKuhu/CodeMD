@@ -154,8 +154,7 @@ IFACEMETHODIMP CodeMdSubCommand::Invoke(IShellItemArray* psiItemArray, IBindCtx*
         std::filesystem::path rspPath = rspDir / (std::wstring(L"targets_") + guidStr + L".rsp");
 
         std::wofstream out(rspPath);
-        for (const auto& t : targets) out << t << L"
-";
+        for (const auto& t : targets) out << t << L"\n";
         out.close();
 
         args.push_back(L"--paths-file");
@@ -169,19 +168,19 @@ IFACEMETHODIMP CodeMdSubCommand::Invoke(IShellItemArray* psiItemArray, IBindCtx*
     switch (m_verb)
     {
     case CodeMdVerb::CopyMarkdown:
-        exePath = dir + L"\codemd.exe";
+        exePath = (std::filesystem::path(dir) / L"codemd.exe").wstring();
         args.push_back(L"--copy");
         args.push_back(L"--toast");
         break;
     case CodeMdVerb::CopyXml:
-        exePath = dir + L"\codemd.exe";
+        exePath = (std::filesystem::path(dir) / L"codemd.exe").wstring();
         args.push_back(L"--copy");
         args.push_back(L"--format");
         args.push_back(L"xml");
         args.push_back(L"--toast");
         break;
     case CodeMdVerb::OpenQuickPicker:
-        exePath = dir + L"\CodeMD.App.exe";
+        exePath = (std::filesystem::path(dir) / L"CodeMD.App.exe").wstring();
         break;
     }
 
@@ -267,7 +266,7 @@ HRESULT CodeMdSubCommand::LaunchProcess(const std::wstring& exePath, const std::
 
     PROCESS_INFORMATION pi{};
     std::vector<wchar_t> mutableCmd(cmdLine.begin(), cmdLine.end());
-    mutableCmd.push_back(L' ');
+    mutableCmd.push_back(L'\0');
 
     BOOL ok = CreateProcessW(
         exePath.c_str(),
@@ -301,7 +300,7 @@ IFACEMETHODIMP CodeMdRootCommand::GetIcon(IShellItemArray*, LPWSTR* ppszIcon)
 {
     wchar_t modulePath[MAX_PATH]{};
     GetModuleFileNameW(g_hInstance, modulePath, MAX_PATH);
-    std::wstring iconPath = (std::filesystem::path(modulePath).parent_path() / L"Assets\CodeMD-Monochrome.ico").wstring();
+    std::wstring iconPath = (std::filesystem::path(modulePath).parent_path() / L"Assets" / L"CodeMD-Monochrome.ico").wstring();
     return CopyStringCoTaskMem(iconPath.c_str(), ppszIcon);
 }
 

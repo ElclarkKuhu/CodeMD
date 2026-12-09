@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include <shlobj.h>
 #include <shobjidl_core.h>
 #include <shlwapi.h>
 #include <wrl/client.h>
